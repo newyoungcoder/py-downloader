@@ -105,6 +105,7 @@ class ProcessRunner:
     - timeout_result / error_result：超时 / 异常时生成的结果对象工厂
       （默认生成 FetchResult；计算型并发可换成自己的结果类型）
     - should_abort：每轮轮询的可选回调，返回 True 则终止池并提前返回
+    - on_pool_created：每次创建（含超时重建）进程池后回调（供外部池注册/监控）
     - Ctrl+C（KeyboardInterrupt）：立即 terminate 池后重新抛出，不等卡死任务
     """
 
@@ -119,6 +120,7 @@ class ProcessRunner:
         timeout_result: Callable[[Any], Any] | None = None,
         error_result: Callable[[Any, Exception], Any] | None = None,
         should_abort: Callable[[], bool] | None = None,
+        on_pool_created: Callable[[Any], None] | None = None,
     ) -> None:
         self.worker = worker
         self.workers = max(1, int(workers))
@@ -128,14 +130,18 @@ class ProcessRunner:
         self.timeout_result = timeout_result or _timeout_result
         self.error_result = error_result or _error_result
         self.should_abort = should_abort
+        self.on_pool_created = on_pool_created
 
     def _new_pool(self, mp):
-        return mp.Pool(
+        pool = mp.Pool(
             processes=self.workers,
             initializer=self.init,
             initargs=self.initargs,
             maxtasksperchild=50,
         )
+        if self.on_pool_created:
+            self.on_pool_created(pool)
+        return pool
 
     def run(self, tasks: Sequence[Any], on_result: OnResultFn | None = None) -> None:
         import multiprocessing as mp

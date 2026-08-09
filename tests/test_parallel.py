@@ -152,3 +152,18 @@ def test_process_mode_error_isolation():
     assert outcomes[0].ok and outcomes[0].value == 1
     assert not outcomes[1].ok and "boom 2" in outcomes[1].error
     assert outcomes[2].ok and outcomes[2].value == 3
+
+
+def test_process_mode_on_pool_created():
+    created: list = []
+
+    def _hook(pool):
+        created.append(pool)
+
+    outcomes = run_parallel(
+        _process_worker, [1, 2], mode="process", workers=2,
+        process_init=_init_process, process_initargs=(3,),
+        on_pool_created=_hook,
+    )
+    assert len(created) == 1  # 每次创建（含重建）都会回调
+    assert [o.value for o in outcomes] == [3, 6]

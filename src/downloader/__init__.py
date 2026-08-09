@@ -31,7 +31,7 @@ from .store import (
 )
 from .task import FetchCtx, FetchResult, FetchTask, TaskStatus
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 __all__ = [
     "Downloader",

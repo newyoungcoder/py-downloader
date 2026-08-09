@@ -49,6 +49,7 @@ def run_parallel(
     process_init: Callable[..., None] | None = None,
     process_initargs: tuple = (),
     should_abort: Callable[[], bool] | None = None,
+    on_pool_created: Callable[[Any], None] | None = None,
 ) -> list[ParallelOutcome]:
     mode = (mode or "thread").lower()
     if mode == "process":
@@ -61,6 +62,7 @@ def run_parallel(
             process_init=process_init,
             process_initargs=process_initargs,
             should_abort=should_abort,
+            on_pool_created=on_pool_created,
         )
     if mode == "serial":
         return _run_serial(
@@ -180,6 +182,7 @@ def _run_process(
     process_init: Callable[..., None] | None,
     process_initargs: tuple,
     should_abort: Callable[[], bool] | None,
+    on_pool_created: Callable[[Any], None] | None,
 ) -> list[ParallelOutcome]:
     pairs = [(i, item) for i, item in enumerate(items)]
     collected: list[ParallelOutcome] = []
@@ -202,6 +205,7 @@ def _run_process(
         timeout_result=lambda task: ParallelOutcome(index=task[0], ok=False, error="单任务超时"),
         error_result=lambda task, exc: ParallelOutcome(index=task[0], ok=False, error=str(exc)),
         should_abort=should_abort,
+        on_pool_created=on_pool_created,
     )
     runner.run(pairs, on_result=_on_pair)
 
