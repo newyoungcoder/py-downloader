@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "py-downloader"
+version = "0.1.0"
+description = "Generic concurrent downloader framework: multi-source capability chain, serial/concurrent execution, retry, rate-limit, checkpoint/resume, pluggable validation & repair."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "you" }]
+dependencies = []
+
+[project.optional-dependencies]
+http = ["httpx>=0.27"]
+pandas = ["pandas>=2.0"]
+test = ["pytest>=7.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
