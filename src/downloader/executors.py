@@ -100,6 +100,12 @@ class ProcessRunner:
     - tasks 必须可 pickle（FetchTask 里的闭包不能进进程 → 进程模式下请把
       数据源实现注册为顶层函数，任务只用 id / sources / params）
     - init / initargs：在每个 worker 进程里初始化共享状态（如 baostock login）
+
+    泛化参数：
+    - timeout_result / error_result：超时 / 异常时生成的结果对象工厂
+      （默认生成 FetchResult；计算型并发可换成自己的结果类型）
+    - should_abort：每轮轮询的可选回调，返回 True 则终止池并提前返回
+    - Ctrl+C（KeyboardInterrupt）：立即 terminate 池后重新抛出，不等卡死任务
     """
 
     def __init__(
@@ -110,12 +116,18 @@ class ProcessRunner:
         per_task_timeout: float = 60.0,
         init: Callable[..., None] | None = None,
         initargs: tuple = (),
+        timeout_result: Callable[[Any], Any] | None = None,
+        error_result: Callable[[Any, Exception], Any] | None = None,
+        should_abort: Callable[[], bool] | None = None,
     ) -> None:
         self.worker = worker
         self.workers = max(1, int(workers))
         self.per_task_timeout = per_task_timeout
         self.init = init
         self.initargs = initargs
+        self.timeout_result = timeout_result or _timeout_result
+        self.error_result = error_result or _error_result
+        self.should_abort = should_abort
 
     def _new_pool(self, mp):
         return mp.Pool(
@@ -133,9 +145,13 @@ class ProcessRunner:
         pool = self._new_pool(ctx)
         q: deque[tuple[Any, Any]] = deque(enumerate(tasks))  # (index, task)
         inflight: list[dict[str, Any]] = []
+        terminated = False
 
         try:
             while q or inflight:
+                if self.should_abort and self.should_abort():
+                    terminated = True
+                    break
                 while q and len(inflight) < self.workers:
                     idx, task = q.popleft()
                     ar = pool.apply_async(self.worker, (task,))
@@ -151,7 +167,7 @@ class ProcessRunner:
                         try:
                             res = rec["ar"].get(timeout=0.01)
                         except Exception as e:  # noqa: BLE001
-                            res = _error_result(rec["task"], e)
+                            res = self.error_result(rec["task"], e)
                         if on_result:
                             on_result(res)
                         inflight.pop(i)
@@ -166,7 +182,7 @@ class ProcessRunner:
                 )
                 if timed_out is not None:
                     if on_result:
-                        on_result(_timeout_result(timed_out["task"]))
+                        on_result(self.timeout_result(timed_out["task"]))
                     rest = [r for r in inflight if r is not timed_out]
                     for r in reversed(rest):
                         q.appendleft((r["idx"], r["task"]))
@@ -180,15 +196,25 @@ class ProcessRunner:
 
                 if not progressed:
                     time.sleep(0.05)
+        except KeyboardInterrupt:
+            # Ctrl+C：立即终止池（不等卡死任务），重新抛出
+            terminated = True
+            raise
         finally:
-            try:
-                pool.close()
-                pool.join()
-            except Exception:
+            if terminated:
                 try:
                     pool.terminate()
                 finally:
                     pool.join()
+            else:
+                try:
+                    pool.close()
+                    pool.join()
+                except Exception:
+                    try:
+                        pool.terminate()
+                    finally:
+                        pool.join()
 
 
 def _timeout_result(task: Any):

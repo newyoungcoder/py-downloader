@@ -18,6 +18,7 @@ from .checkpoint import CheckpointStore
 from .engine import Downloader
 from .executors import ProcessRunner, SerialRunner, ThreadRunner, run_with_timeout
 from .limiter import RateLimiter
+from .parallel import ParallelOutcome, run_parallel
 from .report import RunReport
 from .retry import RetryPolicy, retry_call
 from .source import Source, SourceRegistry
@@ -45,6 +46,8 @@ __all__ = [
     "retry_call",
     "RateLimiter",
     "RunReport",
+    "run_parallel",
+    "ParallelOutcome",
     "SerialRunner",
     "ThreadRunner",
     "ProcessRunner",
