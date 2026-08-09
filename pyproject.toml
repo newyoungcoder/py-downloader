@@ -8,8 +8,8 @@ version = "0.1.0"
 description = "Generic concurrent downloader framework: multi-source capability chain, serial/concurrent execution, retry, rate-limit, checkpoint/resume, pluggable validation & repair."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
-authors = [{ name = "you" }]
+license = "MIT"
+authors = [{ name = "y_b233" }]
 dependencies = []
 
 [project.optional-dependencies]
